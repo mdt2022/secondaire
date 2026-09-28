@@ -18,6 +18,7 @@ import { Classe } from '../../../model/classe';
 import { Anneeuv } from '../../../model/anneeuv';
 import { User } from '../../../model/user';
 import { estAnneeEmploiBloquee } from '../annee-emploi.util';
+import Swal from 'sweetalert2';
 
 @Component({
   selector: 'app-new',
@@ -94,7 +95,11 @@ export class NewComponent implements OnInit {
   }
 
   onSubmit(): void {
-    if (this.emploiForm.invalid) return;
+    if (this.emploiForm.invalid) {
+      this.emploiForm.markAllAsTouched();
+      Swal.fire('Formulaire incomplet', 'Veuillez remplir tous les champs obligatoires.', 'warning');
+      return;
+    }
 
     const f = this.emploiForm.value;
 
@@ -124,7 +129,10 @@ export class NewComponent implements OnInit {
         Swal.fire('Succès', 'L’emploi du temps a été enregistré.', 'success');
         this.backToList();
       },
-      error: (err) => console.error('Erreur API :', err)
+      error: (err) => {
+        console.error('Erreur API :', err);
+        Swal.fire('Erreur', 'Impossible d’enregistrer l’emploi du temps.', 'error');
+      }
     });
   }
 
