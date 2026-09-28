@@ -4,12 +4,14 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angula
 
 import { EmploidutempsService } from '../../../service/emploidutemps.service';
 import { AnneeuvService } from '../../../service/anneeuv.service';
+import { EnseignantService } from '../../../service/enseignant.service';
+import { EnseignerService } from '../../../service/enseigner.service';
 
 import { Emploidutemps } from '../../../model/emploidutemps';
 import { Anneeuv } from '../../../model/anneeuv';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import Swal from 'sweetalert2';
+import { Enseignant } from '../../../model/enseignant';
+import { Enseigner } from '../../../model/enseigner';
+import { estAnneeEmploiBloquee } from '../annee-emploi.util';
 
 @Component({
   selector: 'app-jour',
@@ -21,20 +23,22 @@ import Swal from 'sweetalert2';
 export class JourComponent implements OnInit {
 
   emploiForm!: FormGroup;
-  idEcole: number | null = null;
+  idEcole!: number;
   emplois: Emploidutemps[] = [];
   emploisParClasse: { classe: string; emplois: Emploidutemps[] }[] = [];
-  rechercheEffectuee = false;
-  chargement = false;
-  erreurChargement = '';
+
   annees: Anneeuv[] = [];
+  enseignants: Enseignant[] = [];
+  enseignes: Enseigner[] = [];
 
   jours: string[] = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
   constructor(
     private fb: FormBuilder,
     private emploiService: EmploidutempsService,
-    private anneeService: AnneeuvService
+    private anneeService: AnneeuvService,
+    private enseignantService: EnseignantService,
+    private enseignerService: EnseignerService
   ) { }
 
   ngOnInit(): void {
@@ -44,93 +48,70 @@ export class JourComponent implements OnInit {
     });
 
     this.loadAnnees();
+    this.loadEnseignants();
+    this.loadEnseignes();
     this.getEcoleFromUser();
   }
  // ---------------- Récupération école ----------------
   getEcoleFromUser(): void {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
-    const ecoleId = Number(
-      user?.parametre?.ecole?.idEcole ??
-      user?.administrateur?.ecole?.idEcole
-    );
-    this.idEcole = Number.isSafeInteger(ecoleId) && ecoleId > 0 ? ecoleId : null;
-    if (!this.idEcole) console.error('ID école introuvable');
+    this.idEcole =
+      user?.parametre?.ecole?.idEcole ||
+      user?.administrateur?.ecole?.idEcole;
+    if (!this.idEcole) console.error('ID école introuvable', user);
   }
-
   loadAnnees(): void {
     this.anneeService.getAll().subscribe({
-      next: data => this.annees = data,
+      next: data => this.annees = data.filter(a => !estAnneeEmploiBloquee(a)),
       error: err => console.error('Erreur chargement années', err)
     });
   }
 
-  onSubmit(): void {
-    if (this.emploiForm.invalid) {
-      this.emploiForm.markAllAsTouched();
-      return;
-    }
-
-    this.rechercheEffectuee = false;
-    this.erreurChargement = '';
-    this.emplois = [];
-    this.emploisParClasse = [];
-
-    if (!this.idEcole) {
-      this.erreurChargement = 'Impossible de rechercher les emplois : l’école de l’utilisateur est introuvable.';
-      return;
-    }
-
-    const { jour, anneeuv } = this.emploiForm.value;
-
-    this.chargement = true;
-
-    this.emploiService.parJour(jour, anneeuv, this.idEcole).subscribe({
-      next: data => {
-        this.emplois = data
-          .filter(e =>
-            e.jour === jour &&
-            Number(e.anneeuv?.id) === Number(anneeuv) &&
-            Number(e.ecole?.idEcole) === this.idEcole
-          )
-          .map(e => ({
-            ...e,
-            // nbreheure: this.calcHeures(e.heuredebut, e.heurefin)
-          }));
-
-        this.groupByClasse();
-        this.rechercheEffectuee = true;
-        this.chargement = false;
-      },
-      error: err => {
-        console.error('Erreur chargement emplois', err);
-        this.erreurChargement = 'Le chargement des emplois du temps a échoué. Veuillez réessayer.';
-        this.chargement = false;
-      }
+  loadEnseignants(): void {
+    this.enseignantService.getAll().subscribe({
+      next: data => this.enseignants = data,
+      error: err => console.error('Erreur chargement enseignants', err)
     });
   }
 
-  // private calcHeures(debut: string, fin: string): number {
-  //   if (!debut || !fin) return 0;
+  loadEnseignes(): void {
+    this.enseignerService.getAll().subscribe({
+      next: data => this.enseignes = data,
+      error: err => console.error('Erreur chargement matières', err)
+    });
+  }
 
-  //   const parseMinutes = (heure: string): number | null => {
-  //     const match = /^(\d{1,2}):([0-5]\d)(?::[0-5]\d)?$/.exec(heure);
-  //     if (!match) return null;
+  onSubmit(): void {
+    if (this.emploiForm.invalid) return;
 
-  //     const heures = Number(match[1]);
-  //     if (heures > 23) return null;
+    const { jour, anneeuv } = this.emploiForm.value;
 
-  //     return heures * 60 + Number(match[2]);
-  //   };
+    this.emploiService.parJour(jour,anneeuv,this.idEcole).subscribe({
+      next: data => {
+        this.emplois = data
+          .filter(e => e.jour === jour && e.anneeuv?.id == anneeuv)
+          .map(e => ({
+            ...e,
+            nbreheure: this.calcHeures(e.heuredebut, e.heurefin)
+          }));
 
-  //   const minutesDebut = parseMinutes(debut);
-  //   const minutesFin = parseMinutes(fin);
-  //   if (minutesDebut === null || minutesFin === null) return 0;
+        this.groupByClasse();
+      },
+      error: err => console.error('Erreur chargement emplois', err)
+    });
+  }
 
-  //   let minutes = minutesFin - minutesDebut;
-  //   if (minutes < 0) minutes = 0;
+  private calcHeures(debut: string, fin: string): number {
+    if (!debut || !fin) return 0;
 
-  //   return Math.round((minutes / 60) * 100) / 100;
-  // }
+    const [h1, m1] = debut.split(':').map(Number);
+    const [h2, m2] = fin.split(':').map(Number);
+
+    let minutes = (h2 * 60 + m2) - (h1 * 60 + m1);
+    if (minutes < 0) minutes = 0;
+
+    return Math.round((minutes / 60) * 100) / 100; // arrondi à 2 décimales
+  }
 
   private groupByClasse(): void {
     const map = new Map<string, Emploidutemps[]>();
