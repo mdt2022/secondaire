@@ -17,7 +17,6 @@ import { Enseignant } from '../../../model/enseignant';
 import { Classe } from '../../../model/classe';
 import { Anneeuv } from '../../../model/anneeuv';
 import { User } from '../../../model/user';
-import { estAnneeEmploiBloquee } from '../annee-emploi.util';
 import Swal from 'sweetalert2';
 
 @Component({
@@ -142,11 +141,10 @@ export class NewComponent implements OnInit {
     this.enseignantService.getEnseignantEcole(idEcole).subscribe(d => this.enseignants = d);
     this.enseignerService.getAllForEcole(idEcole).subscribe(d => this.enseignes = d);
     this.classeService.getAllClasseParEcole(idEcole).subscribe(d => this.classes = d);
-    this.anneeuvService.getAll().subscribe(d => this.anneeuvs = d.filter(a => !estAnneeEmploiBloquee(a)));
+    this.anneeuvService.getAll().subscribe(d => this.anneeuvs = d);
   }
 
   edit(e: Emploidutemps): void {
-    if (estAnneeEmploiBloquee(e.anneeuv)) return;
     this.editMode = true;
     this.currentId = e.id;
 

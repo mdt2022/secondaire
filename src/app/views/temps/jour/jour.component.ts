@@ -11,7 +11,8 @@ import { Emploidutemps } from '../../../model/emploidutemps';
 import { Anneeuv } from '../../../model/anneeuv';
 import { Enseignant } from '../../../model/enseignant';
 import { Enseigner } from '../../../model/enseigner';
-import { estAnneeEmploiBloquee } from '../annee-emploi.util';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 @Component({
   selector: 'app-jour',
@@ -26,6 +27,7 @@ export class JourComponent implements OnInit {
   idEcole!: number;
   emplois: Emploidutemps[] = [];
   emploisParClasse: { classe: string; emplois: Emploidutemps[] }[] = [];
+  rechercheEffectuee = false;
 
   annees: Anneeuv[] = [];
   enseignants: Enseignant[] = [];
@@ -62,7 +64,7 @@ export class JourComponent implements OnInit {
   }
   loadAnnees(): void {
     this.anneeService.getAll().subscribe({
-      next: data => this.annees = data.filter(a => !estAnneeEmploiBloquee(a)),
+      next: data => this.annees = data,
       error: err => console.error('Erreur chargement années', err)
     });
   }
@@ -86,6 +88,7 @@ export class JourComponent implements OnInit {
 
     const { jour, anneeuv } = this.emploiForm.value;
 
+    this.rechercheEffectuee = false;
     this.emploiService.parJour(jour,anneeuv,this.idEcole).subscribe({
       next: data => {
         this.emplois = data
@@ -96,6 +99,7 @@ export class JourComponent implements OnInit {
           }));
 
         this.groupByClasse();
+        this.rechercheEffectuee = true;
       },
       error: err => console.error('Erreur chargement emplois', err)
     });

@@ -72,7 +72,7 @@ export class ClasseComponent implements OnInit {
   }
 
   loadAnnees(): void {
-    this.anneeService.getAll().subscribe(res => this.annees = res.filter(a => !estAnneeEmploiBloquee(a)));
+    this.anneeService.getAll().subscribe(res => this.annees = res);
   }
 
   loadClassesByEcole(): void {
@@ -155,7 +155,6 @@ export class ClasseComponent implements OnInit {
     const classeNom = this.classes.find(item => Number(item.id) === Number(classe))?.description ?? '';
     const anneeNom = this.annees.find(item => Number(item.id) === Number(anneeuv))?.nom ?? '';
     const descriptionEcole = this.user?.administrateur?.ecole?.descriptionEcole ?? '';
-    const adresseEcole = this.user?.administrateur?.ecole?.adresseEcole ?? '';
     const doc = new jsPDF('l', 'mm', 'a4');
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
@@ -184,11 +183,10 @@ export class ClasseComponent implements OnInit {
       head: [['Horaire', ...jours]],
       body,
       theme: 'grid',
-      styles: { fontSize: 9, cellPadding: 1, valign: 'middle' },
+      styles: { fontSize: 9, cellPadding: 3, valign: 'middle' },
       headStyles: { fillColor: [40, 100, 180] },
       didDrawPage: () => {
         doc.setFontSize(8);
-        doc.text(adresseEcole, 15, pageHeight - 8);
         doc.text(`Page ${doc.getNumberOfPages()}`, pageWidth - 10, pageHeight - 6, { align: 'right' });
       }
     });
