@@ -72,7 +72,7 @@ export class ClasseComponent implements OnInit {
   }
 
   loadAnnees(): void {
-    this.anneeService.getAll().subscribe(res => this.annees = res.filter(a => !estAnneeEmploiBloquee(a)));
+    this.anneeService.getAll().subscribe(res => this.annees = res);
   }
 
   loadClassesByEcole(): void {
