@@ -132,7 +132,6 @@ export class JourComponent implements OnInit {
   }
 
   /**********impression */
-
 async printEmploi(): Promise<void> {
   if (this.emplois.length === 0) {
     Swal.fire(
