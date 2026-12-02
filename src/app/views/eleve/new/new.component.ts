@@ -163,6 +163,10 @@ export class NewComponent implements OnInit {
         },
         error: (err) => {
           this.loading = false;
+          if (err.status === 409) {
+            Swal.fire({ icon: 'warning', title: 'Matricule déjà utilisé', text: 'Ce matricule est déjà attribué à un autre élève. Veuillez en saisir un autre.' });
+            return;
+          }
           Swal.fire({ icon: 'error', title: 'Erreur', text: 'Impossible de mettre à jour.' });
         }
       });
@@ -190,7 +194,11 @@ export class NewComponent implements OnInit {
         },
         error: (err) => {
           this.loading = false;
-          Swal.fire({ icon: 'error', title: 'Erreur', text: 'Erreur lors de l’enregistrement de l’élève.' });
+          if (err.status === 409) {
+            Swal.fire({ icon: 'warning', title: 'Matricule déjà utilisé', text: 'Ce matricule est déjà attribué à un autre élève. Veuillez en saisir un autre.' });
+            return;
+          }
+          Swal.fire({ icon: 'error', title: 'Matricule déjà utilisé', text: 'Ce matricule est déjà attribué à un autre élève. Veuillez en saisir un autre.' });
         }
       });
     }

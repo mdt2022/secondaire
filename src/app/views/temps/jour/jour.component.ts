@@ -25,10 +25,12 @@ import Swal from 'sweetalert2';
 export class JourComponent implements OnInit {
 
   emploiForm!: FormGroup;
-  idEcole!: number;
+  idEcole: number | null = null;
   emplois: Emploidutemps[] = [];
   emploisParClasse: { classe: string; emplois: Emploidutemps[] }[] = [];
   rechercheEffectuee = false;
+  chargement = false;
+  erreurChargement = '';
 
   annees: Anneeuv[] = [];
   enseignants: Enseignant[] = [];
@@ -85,11 +87,23 @@ export class JourComponent implements OnInit {
   }
 
   onSubmit(): void {
+    this.erreurChargement = '';
+
     if (this.emploiForm.invalid) return;
+    if (!this.idEcole) {
+      this.erreurChargement = 'Impossible de rechercher : l’école est introuvable.';
+      this.emplois = [];
+      this.emploisParClasse = [];
+      this.rechercheEffectuee = false;
+      return;
+    }
 
     const { jour, anneeuv } = this.emploiForm.value;
 
     this.rechercheEffectuee = false;
+    this.emplois = [];
+    this.emploisParClasse = [];
+    this.chargement = true;
     this.emploiService.parJour(jour,anneeuv,this.idEcole).subscribe({
       next: data => {
         this.emplois = data
@@ -101,13 +115,24 @@ export class JourComponent implements OnInit {
 
         this.groupByClasse();
         this.rechercheEffectuee = true;
+        this.chargement = false;
       },
-      error: err => console.error('Erreur chargement emplois', err)
+      error: err => {
+        console.error('Erreur chargement emplois', err);
+        this.emplois = [];
+        this.emploisParClasse = [];
+        this.rechercheEffectuee = false;
+        this.erreurChargement = 'Le chargement des emplois du temps a échoué.';
+        this.chargement = false;
+      }
     });
   }
 
   private calcHeures(debut: string, fin: string): number {
     if (!debut || !fin) return 0;
+
+    const heureRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+    if (!heureRegex.test(debut) || !heureRegex.test(fin)) return 0;
 
     const [h1, m1] = debut.split(':').map(Number);
     const [h2, m2] = fin.split(':').map(Number);

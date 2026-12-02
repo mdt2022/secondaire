@@ -10,6 +10,7 @@ import { EnseignantService } from '../../../service/enseignant.service';
 import { ClasseEcoleService } from '../../../service/classeecole.service';
 import { AnneeuvService } from '../../../service/anneeuv.service';
 import { AuthService } from '../../../service/auth.service';
+import { EleveecoleService } from '../../../service/eleveecole.service';
 
 import { Emploidutemps } from '../../../model/emploidutemps';
 import { Enseigner } from '../../../model/enseigner';
@@ -33,7 +34,6 @@ import Swal from 'sweetalert2';
   templateUrl: './new.component.html'
 })
 export class NewComponent implements OnInit {
-
   emploiForm!: FormGroup;
 
   enseignes: Enseigner[] = [];
@@ -49,13 +49,11 @@ export class NewComponent implements OnInit {
   verificationEffectifEnCours = false;
   verificationEffectifErreur = false;
   private verificationEffectifId = 0;
-    // Propriétés de recherche pour les 3 listes
+
   matiereSearchText = '';
   showMatiereDropdown = false;
-
   enseignantSearchText = '';
   showEnseignantDropdown = false;
-
   classeSearchText = '';
   showClasseDropdown = false;
 
@@ -69,7 +67,8 @@ export class NewComponent implements OnInit {
     private enseignantService: EnseignantService,
     private classeService: ClasseEcoleService,
     private anneeuvService: AnneeuvService,
-    private authService: AuthService
+    private authService: AuthService,
+    private eleveecoleService: EleveecoleService
   ) { }
 
   ngOnInit(): void {
@@ -101,7 +100,6 @@ export class NewComponent implements OnInit {
     }
 
     const f = this.emploiForm.value;
-
     const matiereId = Number(f.matiere);
     const professeurId = Number(f.enseignant);
     const classeId = Number(f.classe);
@@ -168,13 +166,13 @@ export class NewComponent implements OnInit {
   }
 
   resetForm(): void {
+    this.verificationEffectifId++;
     this.emploiForm.reset();
     this.editMode = false;
     this.currentId = undefined;
     this.effectifClasse = null;
     this.verificationEffectifEnCours = false;
     this.verificationEffectifErreur = false;
-
     this.matiereSearchText = '';
     this.enseignantSearchText = '';
     this.classeSearchText = '';
@@ -183,7 +181,7 @@ export class NewComponent implements OnInit {
   backToList(): void {
     this.router.navigate(['/emploidutemps/liste']);
   }
-  // --- Getters filtrés ---
+
   get filteredEnseignes(): Enseigner[] {
     const term = this.matiereSearchText.toLowerCase().trim();
     const seenIds = new Set<number>();
@@ -200,7 +198,6 @@ export class NewComponent implements OnInit {
       return match;
     });
   }
-
 
   get filteredEnseignants(): Enseignant[] {
     const term = this.enseignantSearchText.toLowerCase().trim();
@@ -220,7 +217,6 @@ export class NewComponent implements OnInit {
     );
   }
 
-  // --- Actions Matière ---
   selectMatiere(e: Enseigner): void {
     this.emploiForm.patchValue({ matiere: e.matiere.id });
     this.matiereSearchText = `${e.matiere.libelle} | Coef ${e.matiere.coefficient} | Horaire ${e.matiere.horaire} h`;
@@ -238,10 +234,9 @@ export class NewComponent implements OnInit {
     this.showMatiereDropdown = true;
   }
 
-  // --- Actions Enseignant ---
-  selectEnseignant(ens: Enseignant): void {
-    this.emploiForm.patchValue({ enseignant: ens.id });
-    this.enseignantSearchText = `${ens.prenom} ${ens.nom}`;
+  selectEnseignant(enseignant: Enseignant): void {
+    this.emploiForm.patchValue({ enseignant: enseignant.id });
+    this.enseignantSearchText = `${enseignant.prenom} ${enseignant.nom}`;
     this.showEnseignantDropdown = false;
   }
 
@@ -256,12 +251,11 @@ export class NewComponent implements OnInit {
     this.showEnseignantDropdown = true;
   }
 
-  // --- Actions Classe ---
-  selectClasse(c: Classe): void {
-    this.emploiForm.patchValue({ classe: c.id });
-    this.classeSearchText = c.nom;
+  selectClasse(classe: Classe): void {
+    this.emploiForm.patchValue({ classe: classe.id });
+    this.classeSearchText = classe.nom;
     this.showClasseDropdown = false;
-    this.verifierEffectifClasse(); // Déclenche automatiquement ta vérification d'effectif
+    this.verifierEffectifClasse();
   }
 
   onClasseSearchInput(): void {
@@ -277,12 +271,43 @@ export class NewComponent implements OnInit {
     this.showClasseDropdown = true;
   }
 
-  // --- Fermeture différée au blur ---
   hideDropdown(type: 'matiere' | 'enseignant' | 'classe'): void {
     setTimeout(() => {
       if (type === 'matiere') this.showMatiereDropdown = false;
       if (type === 'enseignant') this.showEnseignantDropdown = false;
       if (type === 'classe') this.showClasseDropdown = false;
     }, 150);
+  }
+
+  verifierEffectifClasse(): void {
+    const classeId = Number(this.emploiForm.get('classe')?.value);
+    const anneeuvId = Number(this.emploiForm.get('anneeuv')?.value);
+    const idEcole = this.user.administrateur.ecole.idEcole;
+    const verificationId = ++this.verificationEffectifId;
+
+    this.effectifClasse = null;
+    this.verificationEffectifEnCours = false;
+    this.verificationEffectifErreur = false;
+    if (!classeId || !anneeuvId) return;
+
+    this.verificationEffectifEnCours = true;
+    this.eleveecoleService.getByClasseAndAnnee([
+      String(anneeuvId),
+      String(idEcole),
+      String(classeId)
+    ]).subscribe({
+      next: inscriptions => {
+        if (verificationId !== this.verificationEffectifId) return;
+        this.effectifClasse = inscriptions.length;
+        this.verificationEffectifEnCours = false;
+      },
+      error: err => {
+        if (verificationId !== this.verificationEffectifId) return;
+        console.error('Erreur lors de la vérification de l’effectif :', err);
+        this.verificationEffectifErreur = true;
+        this.verificationEffectifEnCours = false;
+        Swal.fire('Vérification impossible', 'L’effectif de la classe n’a pas pu être vérifié.', 'error');
+      }
+    });
   }
 }

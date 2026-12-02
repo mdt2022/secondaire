@@ -7,6 +7,7 @@ import { PointageService } from '../../../../service/pointage.service';
 import autoTable from 'jspdf-autotable';
 import jsPDF from 'jspdf';
 import Swal from 'sweetalert2';
+import { saveAs } from 'file-saver';
 
 @Component({
   selector: 'app-fiche-validee',
@@ -482,6 +483,47 @@ export class FicheValideeComponent implements OnInit {
         Swal.fire('Erreur', 'Une erreur est survenue lors de la suppression du pointage.', 'error');
       }
     });
+  }
+
+  async exporterFichePaiementExcel(): Promise<void> {
+    if (!this.filteredFiche.length) {
+      Swal.fire('Aucune donnée', 'Aucune donnée à exporter.', 'info');
+      return;
+    }
+
+    const enseignant = this.filteredFiche[0]?.enseignant;
+    const nomComplet = `${enseignant?.prenom || ''} ${enseignant?.nom || ''}`.trim();
+    const lignes = [
+      ['FICHE DE PAIEMENT ENSEIGNANT'],
+      [`Enseignant : ${nomComplet}`],
+      [`Période : du ${this.dateDebut} au ${this.dateFin}`],
+      [],
+      ['Jour', 'Classe', 'Matière', 'Horaires', 'Nombre d’heures', 'Tarif', 'Montant', 'Date']
+    ];
+
+    this.filteredFiche.forEach(pointage => {
+      const heures = Number(pointage.emploidutemps?.matiere?.horaire) || 0;
+      const tarif = Number(pointage.enseignant?.tarif) || 0;
+      const montant = heures * tarif;
+      lignes.push([
+        pointage.emploidutemps?.jour || '',
+        pointage.emploidutemps?.classe?.nom || '',
+        pointage.emploidutemps?.matiere?.libelle || '',
+        `${pointage.emploidutemps?.heuredebut || ''} - ${pointage.emploidutemps?.heurefin || ''}`,
+        heures,
+        tarif,
+        montant,
+        pointage.datevalider || ''
+      ]);
+    });
+
+    const csv = '\uFEFF' + lignes
+      .map(ligne => ligne.map(valeur => `"${String(valeur ?? '').replace(/"/g, '""')}"`).join(';'))
+      .join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const fichier = `fiche-paiement-${nomComplet || 'enseignant'}-${this.dateDebut}-${this.dateFin}.csv`
+      .replace(/[^a-z0-9_.-]/gi, '-');
+    saveAs(blob, fichier);
   }
 
 imprimerFichePaiement() {

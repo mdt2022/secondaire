@@ -30,8 +30,8 @@ export class EnseignantComponent implements OnInit {
   enseignants: Enseignant[] = [];
   annees: Anneeuv[] = [];
 
-  emploisTable: (Emploidutemps & { present: boolean; nbreheure: number })[] = [];
-  pagedEmplois: (Emploidutemps & { present: boolean; nbreheure: number })[] = [];
+  emploisTable: (Emploidutemps & { present: boolean; nbreheure: number; presenceDate: string })[] = [];
+  pagedEmplois: (Emploidutemps & { present: boolean; nbreheure: number; presenceDate: string })[] = [];
 
   loading = false;
   savingPresence = false;
@@ -116,7 +116,8 @@ export class EnseignantComponent implements OnInit {
             return {
               ...e,
               present: cache ?? false,
-              nbreheure: this.calculHeures(e.heuredebut, e.heurefin)
+              nbreheure: this.calculHeures(e.heuredebut, e.heurefin),
+              presenceDate: this.normalizeDateValue(this.formatDate(this.selectedDate))
             };
           });
 
@@ -164,6 +165,15 @@ export class EnseignantComponent implements OnInit {
   togglePresence(row: any): void {
     row.present = !row.present;
     this.savePresenceCache(row.id, row.present);
+  }
+
+  updatePresenceDate(row: Emploidutemps & { presenceDate: string }, event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    if (!value) return;
+
+    row.presenceDate = value;
+    const [annee, mois, jour] = value.split('-').map(Number);
+    this.selectedDate = new Date(annee, mois - 1, jour);
   }
 
   savePresence(): void {
